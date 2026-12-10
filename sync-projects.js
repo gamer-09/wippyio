@@ -311,6 +311,14 @@ function killProcessTree(proc) {
   let gradientCount = 0;
   let sanitizedCount = 0;
 
+  // Keep values that vanish on a transient API failure (e.g. GitHub's
+  // unauthenticated rate limit) instead of blanking them in the output.
+  const previousProjects = new Map();
+  try {
+    const prev = JSON.parse(fs.readFileSync(outFile, 'utf8'));
+    for (const p of prev.projects || []) previousProjects.set(p.id, p);
+  } catch {}
+
   for (const p of db.projects) {
     const completionStatus = normalizeCompletion(p.completionStatus);
     const githubUrl = await detectGitHubUrl(p);
@@ -319,6 +327,10 @@ function killProcessTree(proc) {
     let repoVisibility = '';
     if (githubUrl) {
       repoVisibility = await checkRepoVisibility(githubUrl);
+      if (!repoVisibility) {
+        const prev = previousProjects.get(p.id);
+        if (prev && prev.githubUrl === githubUrl) repoVisibility = prev.repoVisibility || '';
+      }
     }
 
     // Detect if project was updated after creation
@@ -668,7 +680,12 @@ async function captureScreenshot(browser, projectId, webEntry) {
   // ---- Step 7: Screenshot ----
   // Build the URL: if serving statically, point to the specific HTML file
   let screenshotUrl = `http://127.0.0.1:${port}`;
-  if (!serverProcess && serveDir) {
+  if (serverProcess) {
+    // Some servers return JSON/API output at "/" and serve the UI elsewhere
+    // (e.g. /ui). Probe for the page instead of screenshotting a data dump.
+    const pageUrl = await findAppPageUrl(port, actualServerRoot, webEntry.entry, webEntry.prefix);
+    if (pageUrl) screenshotUrl = pageUrl;
+  } else if (serveDir) {
     // Static serving — navigate to the specific HTML file relative to serveDir
     const htmlRel = path.relative(serveDir, webEntry.entry).replace(/\\/g, '/');
     if (htmlRel && !htmlRel.startsWith('..')) {
@@ -815,22 +832,38 @@ async function startProjectServer(webEntry, serverInfo) {
   } else if (serverInfo.type === 'node') {
     const cmd = serverInfo.cmd;
     const isNpm = cmd.startsWith('npm');
+    // "npm run dev" and "npm start" both become ["run", script]
+    const script = cmd.replace(/^npm\s+(?:run\s+)?/, '');
     // For Vite, pass --port flag so it uses our port
     const isVite = /vite/i.test(cmd);
-    const args = isNpm ? ['run', ...cmd.replace('npm run ', '').split(' ')] : cmd.split(' ');
+    const args = isNpm ? ['run', ...script.split(/\s+/)] : cmd.split(' ');
     if (isVite) args.push('--port', String(preferredPort));
     launch = { cmd: isNpm ? 'npm' : 'node', args };
   } else {
     return null;
   }
 
+  // Servers often ignore PORT and hardcode 3000/5000/8000, so we probe common
+  // ports too — but only ones that were free before launch. Otherwise a server
+  // that failed to start could "become ready" by connecting to an unrelated
+  // local service and we would screenshot the wrong page.
+  const candidates = [preferredPort, 5000, 3000, 8000, 8080, 5001, 3001, 8501, 7000, 8081];
+  const busyPorts = new Set();
+  for (const p of candidates) {
+    if (await canConnect(p, 250)) busyPorts.add(p);
+  }
+
   let proc;
   try {
-    proc = spawn(launch.cmd, launch.args, {
+    // npm is npm.cmd on Windows and cannot be spawned without a shell.
+    const needsShell = process.platform === 'win32' && launch.cmd === 'npm';
+    const cmd = needsShell ? [launch.cmd, ...launch.args].join(' ') : launch.cmd;
+    proc = spawn(cmd, needsShell ? [] : launch.args, {
       cwd,
       env,
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
+      shell: needsShell,
       detached: process.platform !== 'win32',
     });
   } catch (e) {
@@ -842,13 +875,20 @@ async function startProjectServer(webEntry, serverInfo) {
   proc.stdout?.on('data', (d) => { state.text += d.toString(); });
   proc.stderr?.on('data', (d) => { state.text += d.toString(); });
   proc.on('exit', () => { state.exited = true; });
-  proc.on('error', () => { state.exited = true; });
+  proc.on('error', (e) => {
+    state.text += ` ${e.code || e.message}`;
+    state.exited = true;
+  });
 
-  // Wait for the server to be ready (up to 25s for Python + deps)
-  const port = await waitForServerPort(proc, state, preferredPort, 25000);
+  // Wait for the server to be ready (up to 20s for Python + deps)
+  const port = await waitForServerPort(proc, state, candidates, busyPorts, 20000);
   if (!port) {
-    const tail = state.text.trim().split('\n').slice(-2).join(' ').slice(0, 120);
-    console.log(`   ⚠️  Server did not become ready${tail ? `: ${tail}` : ''}`);
+    const tail = state.text
+      .replace(/\s+/g, ' ')
+      .replace(/A complete log of this run can be found in:.*$/i, '')
+      .trim()
+      .slice(-140);
+    console.log(`   ⚠️  Server did not become ready — using static fallback${tail ? ` (${tail})` : ''}`);
     killProcessTree(proc);
     return null;
   }
@@ -882,22 +922,81 @@ function canConnect(port, timeoutMs = 1000) {
   });
 }
 
-async function waitForServerPort(proc, state, preferredPort, timeoutMs) {
-  const defaults = [preferredPort, 5000, 8000, 8080, 3000, 5001, 3001, 8501, 7000, 8081];
+async function waitForServerPort(proc, state, candidates, busyPorts, timeoutMs) {
   const deadline = Date.now() + timeoutMs;
 
   while (Date.now() < deadline) {
     if (state.exited) return 0;
-    // Prefer the port the server actually announces (Flask, uvicorn, http.server).
+    // Prefer the port the server actually announces (Flask, uvicorn, Vite).
     const match = state.text.match(/(?:https?:\/\/[^\s:]+:|port\s+)(\d{2,5})/i);
-    const candidates = match ? [Number(match[1]), ...defaults] : defaults;
-    for (const port of [...new Set(candidates)]) {
+    const ordered = match ? [Number(match[1]), ...candidates] : candidates;
+    for (const port of [...new Set(ordered)]) {
+      if (busyPorts.has(port)) continue;
       if (await canConnect(port)) return port;
     }
     await new Promise((r) => setTimeout(r, 500));
   }
 
   return 0;
+}
+
+// Fetches a URL and reports status/content-type plus a slice of the body.
+function probePage(port, pathname, timeoutMs = 2500) {
+  return new Promise((resolve) => {
+    const req = http.get({ host: '127.0.0.1', port, path: pathname, timeout: timeoutMs }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => { if (body.length < 200000) body += chunk; });
+      res.on('end', () => resolve({
+        status: res.statusCode,
+        type: String(res.headers['content-type'] || ''),
+        location: res.headers.location,
+        body,
+      }));
+      res.on('error', () => resolve(null));
+    });
+    req.on('timeout', () => { req.destroy(); resolve(null); });
+    req.on('error', () => resolve(null));
+  });
+}
+
+// A running server may answer "/" with JSON (health/API output) and host the
+// UI on a sub-path (e.g. /ui). Try the likely page URLs and return the first
+// real HTML document, so we never screenshot a raw data dump.
+async function findAppPageUrl(port, serverRoot, entryFile, prefix) {
+  const candidates = [];
+  const add = (p) => { if (p && !candidates.includes(p)) candidates.push(p); };
+
+  add('/');
+  const relDir = path.relative(serverRoot, path.dirname(entryFile)).replace(/\\/g, '/');
+  for (const rel of [prefix, relDir]) {
+    if (!rel || rel === '.') continue;
+    add(path.posix.join('/', rel));
+    add(path.posix.join('/', rel, 'index.html'));
+  }
+  for (const p of ['/index.html', '/ui', '/ui/', '/dashboard', '/app', '/home']) add(p);
+
+  const looksLikePage = (res) =>
+    res && res.status === 200 && /text\/html/i.test(res.type) && res.body.length > 300;
+
+  for (const p of candidates) {
+    const res = await probePage(port, p);
+    if (!res) continue;
+    if (res.status >= 300 && res.status < 400 && res.location) {
+      // Resolve relative redirects without normalising away a trailing slash
+      // (/ui/ → "/ui/" stays a directory URL rather than looping on /ui).
+      const baseDir = p.endsWith('/') ? p : path.posix.dirname(p);
+      const loc = res.location.startsWith('http')
+        ? res.location
+        : (res.location.startsWith('/') ? res.location : path.posix.join(baseDir, res.location));
+      if (looksLikePage(await probePage(port, loc))) {
+        return `http://127.0.0.1:${port}${loc}`;
+      }
+      continue;
+    }
+    if (looksLikePage(res)) return `http://127.0.0.1:${port}${p}`;
+  }
+  return '';
 }
 
 // Safe HTTP server — filters out node_modules and .git, auto-closes after 30s
