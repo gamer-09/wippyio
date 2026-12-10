@@ -1,6 +1,72 @@
 {
   "projects": [
     {
+      "id": "mxhhkxa7-20732098d8",
+      "name": "financial-planner",
+      "createdAt": "2026-12-10T11:41:21.919Z",
+      "updatedAt": "2026-12-10T11:48:45.094Z",
+      "status": "stored",
+      "completionStatus": "not-completed",
+      "completionReason": "Still building core features",
+      "summary": "## Description\n**flow** is a modern, single-page client-side personal financial planner and tracker designed to manage monthly income, expenditures, savings goals, and category budgets. It provides localized data persistence, charts, data export/import capabilities, and real-time alerts. The app emphasizes a vibrant glassmorphism UI styled with CSS variables and is accompanied by a custom, zero-dependency Node-based test suite.\n\n## Highlights\n- **Comprehensive Financial Pillars:** Tracks income streams, categorized spending, savings goals with visual progress bars, and custom monthly budget caps.\n- **Client-Side Persistence:** Utilizes browser `localStorage` to securely store user settings, transactions, budgets, and savings state.\n- **Automated Testing:** Includes a dedicated Node.js test suite (`tests/test.js`) that runs mock browser environments to validate core financial logic and state assertions.\n- **Responsive UI & Theming:** Features a polished dark-mode default interface styled with modern CSS custom properties and responsive layout design.\n- **Export & Import Ready:** Supports portable data management so users can easily backup or transfer their financial records.\n\n## Likely Tech Stack\n- **Languages:** HTML5, CSS3, JavaScript (Vanilla ES6+)\n- **Testing Runtime:** Node.js with VM module mocking\n- **Deployment Target:** Static web hosting (e.g., GitHub Pages)\n\n## Run / Restore Notes\n- Because this is a static client-side web application, you can run it locally by opening `index.html` directly in a browser or serving it via any basic static file server (like `npx serve` or Live Server).\n- To execute the automated test suite, run `node tests/test.js` from within a Node.js environment.\n- No complex build steps, package managers, or server-side database connections are required to run or restore the core application.\n\n## Tags\nfinancial-planner, vanilla-javascript, personal-finance, localstorage, glassmorphism, single-page-app, web-app",
+      "acceptedAt": "2026-12-10T11:48:01.512Z",
+      "fileCount": 159,
+      "totalBytes": 464274,
+      "totalSizeLabel": "453 KB",
+      "topLanguages": [
+        {
+          "name": "Other",
+          "count": 153
+        },
+        {
+          "name": "JavaScript",
+          "count": 2
+        },
+        {
+          "name": "Markdown",
+          "count": 2
+        },
+        {
+          "name": "HTML",
+          "count": 1
+        },
+        {
+          "name": "CSS",
+          "count": 1
+        }
+      ],
+      "topFileTypes": [
+        {
+          "name": "[no extension]",
+          "count": 139
+        },
+        {
+          "name": ".sample",
+          "count": 14
+        },
+        {
+          "name": ".js",
+          "count": 2
+        },
+        {
+          "name": ".md",
+          "count": 2
+        },
+        {
+          "name": ".html",
+          "count": 1
+        },
+        {
+          "name": ".css",
+          "count": 1
+        }
+      ],
+      "githubUrl": "https://github.com/gamer-09/gamer-09",
+      "repoVisibility": "",
+      "isUpdated": true,
+      "thumbnail": "data/screenshots/mxhhkxa7-20732098d8.jpg"
+    },
+    {
       "id": "mv17o7vl-b3ded4c816",
       "name": "code-analyzer",
       "createdAt": "2026-10-09T17:00:15.970Z",
