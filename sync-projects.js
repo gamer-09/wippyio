@@ -4,18 +4,22 @@
  *
  * Reads projects.json from storage-packed, strips heavy fields, detects GitHub
  * repos, and captures screenshots of web-based projects using system Chrome.
+ * Also runs Python web apps (Flask / FastAPI / Django / http.server) and
+ * captures Python desktop GUIs (Tkinter / Qt / wx / pygame) on Windows.
  *
  * Usage:
  *   node sync-projects.js                          (sync data only)
  *   node sync-projects.js --screenshots             (sync + capture screenshots)
  *   node sync-projects.js ../storage-packed         (explicit path)
  *   node sync-projects.js ../storage-packed --screenshots
+ *   node sync-projects.js --screenshots --only id1,id2   (capture only these ids)
  */
 
 const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
 const http = require('http');
+const { execFileSync } = require('child_process');
 
 // ---------------------------------------------------------------------------
 // Parse arguments
@@ -23,7 +27,22 @@ const http = require('http');
 
 const args = process.argv.slice(2);
 const captureScreenshots = args.includes('--screenshots');
-const explicitPath = args.find((a) => !a.startsWith('-'));
+
+function flagValue(flag) {
+  const inline = args.find((a) => a.startsWith(flag + '='));
+  if (inline) return inline.slice(flag.length + 1);
+  const i = args.indexOf(flag);
+  return i >= 0 ? args[i + 1] : null;
+}
+
+const onlyIds = (() => {
+  const raw = flagValue('--only');
+  if (!raw) return null;
+  const ids = raw.split(',').map((s) => s.trim()).filter(Boolean);
+  return ids.length ? new Set(ids) : null;
+})();
+
+const explicitPath = args.find((a, i) => !a.startsWith('-') && args[i - 1] !== '--only');
 
 let sourceDir;
 if (explicitPath) {
@@ -108,6 +127,135 @@ function findChrome() {
 }
 
 // ---------------------------------------------------------------------------
+// Python helpers
+// ---------------------------------------------------------------------------
+
+const PY_ENTRY_NAMES = ['app.py', 'server.py', 'main.py', 'manage.py', 'wsgi.py', 'asgi.py', 'run.py'];
+const SKIP_DIRS = new Set(['node_modules', '.git', 'vendor', '.venv', 'venv', 'env', '__pycache__', 'site-packages']);
+
+let cachedPython;
+function findPythonExecutable() {
+  if (cachedPython !== undefined) return cachedPython;
+  const candidates = [
+    { cmd: 'python', args: [] },
+    { cmd: 'python3', args: [] },
+    { cmd: 'py', args: ['-3'] },
+  ];
+  for (const c of candidates) {
+    try {
+      execFileSync(c.cmd, [...c.args, '--version'], { stdio: 'ignore', timeout: 5000 });
+      cachedPython = c;
+      return c;
+    } catch {}
+  }
+  cachedPython = null;
+  return null;
+}
+
+function findVenvPython(cwd) {
+  const candidates = process.platform === 'win32'
+    ? ['.venv/Scripts/python.exe', 'venv/Scripts/python.exe', 'env/Scripts/python.exe']
+    : ['.venv/bin/python', 'venv/bin/python', 'env/bin/python'];
+  for (const rel of candidates) {
+    const p = path.join(cwd, rel);
+    if (fs.existsSync(p)) return { cmd: p, args: [] };
+  }
+  return null;
+}
+
+function pythonCanImport(py, mod, cwd) {
+  try {
+    execFileSync(py.cmd, [...py.args, '-c', `import ${mod}`], { cwd, stdio: 'ignore', timeout: 15000 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function ensurePythonDeps(py, cwd, framework) {
+  const mod = { flask: 'flask', fastapi: 'fastapi', django: 'django' }[framework];
+  if (!mod || pythonCanImport(py, mod, cwd)) return;
+  const reqFile = path.join(cwd, 'requirements.txt');
+  if (!fs.existsSync(reqFile)) return;
+  console.log(`   📦  Installing Python deps for ${path.basename(cwd)}...`);
+  try {
+    execFileSync(py.cmd, [...py.args, '-m', 'pip', 'install', '-r', reqFile, '--disable-pip-version-check', '-q'], {
+      cwd,
+      timeout: 180000,
+      stdio: 'ignore',
+    });
+  } catch (e) {
+    console.log(`   ⚠️  pip install failed: ${String(e.message).slice(0, 80)}`);
+  }
+}
+
+// Returns { framework, appVar } or null. Deliberately ignores bare words like
+// "uvicorn" inside comments/prompts — it requires a real import or constructor.
+function detectPythonFramework(file, content) {
+  if (
+    file === 'manage.py' ||
+    /DJANGO_SETTINGS_MODULE|from\s+django|import\s+django|django\.core/.test(content)
+  ) {
+    return { framework: 'django', appVar: null };
+  }
+  const fastapiVar = content.match(/(\w+)\s*=\s*FastAPI\s*\(/);
+  if (fastapiVar || /from\s+fastapi\s+import|import\s+fastapi|FastAPI\s*\(|from\s+uvicorn\s+import|import\s+uvicorn|uvicorn\.run\s*\(/.test(content)) {
+    return { framework: 'fastapi', appVar: fastapiVar ? fastapiVar[1] : 'app' };
+  }
+  const flaskVar = content.match(/(\w+)\s*=\s*Flask\s*\(/);
+  if (flaskVar || /from\s+flask\s+import|import\s+flask|Flask\s*\(/.test(content)) {
+    return { framework: 'flask', appVar: flaskVar ? flaskVar[1] : 'app' };
+  }
+  if (/from\s+http\.server\s+import|import\s+http\.server|HTTPServer|SimpleHTTPRequestHandler/.test(content)) {
+    return { framework: 'http.server', appVar: null };
+  }
+  return null;
+}
+
+function hasPythonServerFile(dir) {
+  return PY_ENTRY_NAMES.some((f) => fs.existsSync(path.join(dir, f)));
+}
+
+function readHead(file, maxBytes = 65536) {
+  try {
+    const fd = fs.openSync(file, 'r');
+    const buf = Buffer.alloc(maxBytes);
+    const n = fs.readSync(fd, buf, 0, maxBytes, 0);
+    fs.closeSync(fd);
+    return buf.toString('utf8', 0, n);
+  } catch {
+    return '';
+  }
+}
+
+function findPythonFiles(dir, results, depth, maxDepth) {
+  if (depth > maxDepth) return;
+  try {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, e.name);
+      if (e.isFile() && /\.py$/i.test(e.name)) {
+        results.push(full);
+      } else if (e.isDirectory() && !SKIP_DIRS.has(e.name)) {
+        findPythonFiles(full, results, depth + 1, maxDepth);
+      }
+    }
+  } catch {}
+}
+
+function killProcessTree(proc) {
+  if (!proc || proc.killed || proc.exitCode !== null) return;
+  if (process.platform === 'win32') {
+    try {
+      execFileSync('taskkill', ['/PID', String(proc.pid), '/T', '/F'], { stdio: 'ignore', timeout: 10000 });
+    } catch {}
+  } else {
+    try { process.kill(-proc.pid, 'SIGTERM'); } catch {
+      try { proc.kill('SIGTERM'); } catch {}
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
 
@@ -159,6 +307,7 @@ function findChrome() {
 
   const slimProjects = [];
   let screenshotCount = 0;
+  let desktopCount = 0;
   let gradientCount = 0;
   let sanitizedCount = 0;
 
@@ -184,17 +333,31 @@ function findChrome() {
     let screenshotFile = '';
     const existingJpg = path.join(screenshotsDir, `${p.id}.jpg`);
     const existingSvg = path.join(screenshotsDir, `${p.id}.svg`);
-    
+
+    const shouldCapture = captureScreenshots && (!onlyIds || onlyIds.has(p.id));
+
     // If the project has been updated on disk, we force a new screenshot to capture theme/code changes
-    const forceRefresh = isUpdated && fs.existsSync(existingJpg);
+    const forceRefresh = isUpdated && fs.existsSync(existingJpg) && shouldCapture;
 
     if (fs.existsSync(existingJpg) && !forceRefresh) {
       screenshotFile = `data/screenshots/${p.id}.jpg`;
-    } else if (captureScreenshots && browser) {
+    } else if (shouldCapture) {
+      // Web projects: static HTML, Node dev server, or Python web framework.
       const webEntry = findWebEntry(p.id);
-      if (webEntry) {
+      if (webEntry && browser) {
         screenshotFile = await captureScreenshot(browser, p.id, webEntry);
         if (screenshotFile) screenshotCount++;
+      }
+
+      // Native Python GUI projects (Tkinter / Qt / wx / pygame). Tried when
+      // there is no web entry, or when the web capture failed — a real GUI is
+      // still better than a gradient card.
+      if (!screenshotFile) {
+        const desktopEntry = findDesktopEntry(p.id);
+        if (desktopEntry) {
+          screenshotFile = await captureDesktopApp(p.id, desktopEntry);
+          if (screenshotFile) desktopCount++;
+        }
       }
     }
 
@@ -202,7 +365,7 @@ function findChrome() {
     if (!screenshotFile) {
       if (fs.existsSync(existingSvg)) {
         screenshotFile = `data/screenshots/${p.id}.svg`;
-      } else if (captureScreenshots) {
+      } else if (shouldCapture) {
         screenshotFile = generateGradientCard(p.id, p.name, p.topFileTypes);
         gradientCount++;
       }
@@ -251,7 +414,7 @@ function findChrome() {
   console.log(`    ${originalKB} KB → ${slimKB} KB  (${Math.round((1 - slimKB / originalKB) * 100)}% smaller)`);
   console.log(`    ${withRepo} project(s) with GitHub repos detected`);
   if (captureScreenshots) {
-    console.log(`    ${screenshotCount} screenshot(s) captured, ${gradientCount} gradient fallback(s)`);
+    console.log(`    ${screenshotCount} web screenshot(s), ${desktopCount} desktop screenshot(s), ${gradientCount} gradient fallback(s)`);
   }
   console.log(`    ${withThumb} project(s) with thumbnails`);
   if (sanitizedCount > 0) {
@@ -341,19 +504,24 @@ function findWebEntry(projectId) {
   return null;
 }
 
-// Walk up from a directory to find the nearest dir with a server (package.json dev/start, app.py, server.js)
+// Walk up from a directory to find the nearest dir with a server (package.json dev/start, Python framework)
 function findServerRoot(fromDir, stopAt) {
   let dir = fromDir;
-  while (dir && dir !== stopAt && dir !== path.dirname(dir)) {
+  while (dir && dir !== path.dirname(dir)) {
     if (fs.existsSync(path.join(dir, 'package.json'))) {
       try {
         const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
         if (pkg.scripts?.dev || pkg.scripts?.start) return dir;
       } catch {}
     }
-    if (fs.existsSync(path.join(dir, 'app.py')) || fs.existsSync(path.join(dir, 'server.py'))) {
-      return dir;
+    // A Python entry with a real framework marker makes this the server root.
+    // Check stopAt too — it is often the actual app root (e.g. templates/ → app/).
+    for (const f of PY_ENTRY_NAMES) {
+      const p = path.join(dir, f);
+      if (!fs.existsSync(p)) continue;
+      if (detectPythonFramework(f, readHead(p))) return dir;
     }
+    if (dir === stopAt) break;
     dir = path.dirname(dir);
   }
   // Fallback: use the HTML dir itself
@@ -394,7 +562,6 @@ function findAnyHtml(dir, results, depth, maxDepth) {
 
 async function captureScreenshot(browser, projectId, webEntry) {
   const outPath = path.join(screenshotsDir, `${projectId}.jpg`);
-  if (fs.existsSync(outPath)) return `data/screenshots/${projectId}.jpg`;
 
   if (!webEntry.entry) return '';
   const { execSync } = require('child_process');
@@ -403,7 +570,7 @@ async function captureScreenshot(browser, projectId, webEntry) {
   // Walk up from the HTML dir to find the nearest package.json
   const serverRoot = findServerRoot(path.dirname(webEntry.entry), webEntry.dir);
   let hasPackageJson = fs.existsSync(path.join(serverRoot, 'package.json'));
-  let hasAppPy = fs.existsSync(path.join(serverRoot, 'app.py'));
+  let hasPythonServer = hasPythonServerFile(serverRoot);
   let hasNodeModules = fs.existsSync(path.join(serverRoot, 'node_modules'));
   let actualServerRoot = serverRoot;
 
@@ -460,10 +627,12 @@ async function captureScreenshot(browser, projectId, webEntry) {
   // ---- Step 4: If has package.json with dev/start but no node_modules, skip server ----
   // (Can't run without deps — fall through to static serving of the HTML dir)
 
-  // ---- Step 5: Try running Express/Flask server ----
-  if (!serveDir && (hasAppPy || (hasPackageJson && hasNodeModules))) {
+  // ---- Step 5: Try running a Node or Python server ----
+  if (!serveDir && (hasPythonServer || (hasPackageJson && hasNodeModules))) {
     const needsServer = await detectNeedsServer({ dir: actualServerRoot, entry: webEntry.entry });
-    if (needsServer) {
+    // A plain http.server project is already static HTML — static serving is
+    // safer and avoids side effects from running an arbitrary server.py.
+    if (needsServer && needsServer.framework !== 'http.server') {
       const result = await startProjectServer({ dir: actualServerRoot, entry: webEntry.entry }, needsServer);
       if (result) {
         serverProcess = result.proc;
@@ -474,6 +643,18 @@ async function captureScreenshot(browser, projectId, webEntry) {
 
   // ---- Step 6: Fallback — static serve the HTML directory ----
   if (!port) {
+    // A raw Jinja template is not a rendered page. If the real server did not
+    // start, screenshotting the source is worse than a gradient fallback.
+    const entryHead = readHead(webEntry.entry, 4000);
+    const looksLikeJinja =
+      /\{%\s*(extends|block|include|import|from|macro)\b/.test(entryHead) ||
+      /\{\{\s*url_for\s*\(/.test(entryHead) ||
+      /\{\{\s*(?:config|request|session|g)\./.test(entryHead);
+    if (looksLikeJinja) {
+      console.log(`   ⚠️  ${projectId}: raw template without a running server — skipping`);
+      return '';
+    }
+
     if (!serveDir) {
       serveDir = path.dirname(webEntry.entry);
     }
@@ -498,8 +679,16 @@ async function captureScreenshot(browser, projectId, webEntry) {
   const page = await browser.newPage();
   try {
     await page.setViewport({ width: 1280, height: 800 });
-    await page.goto(screenshotUrl, { waitUntil: 'networkidle0', timeout: 15000 });
-    await new Promise((r) => setTimeout(r, 2000));
+    try {
+      await page.goto(screenshotUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
+    } catch (err) {
+      // Slow pages (e.g. external API calls on load) may still have rendered
+      // content. Keep the screenshot if there is a real document, else fail.
+      const html = await page.content().catch(() => '');
+      if (!html || html.length < 200) throw err;
+    }
+    // Give client-side rendering and late fonts/images a moment to settle.
+    await new Promise((r) => setTimeout(r, 2500));
     await page.screenshot({ path: outPath, type: 'jpeg', quality: 80 });
     console.log(`   📸  Captured: ${projectId}`);
     return `data/screenshots/${projectId}.jpg`;
@@ -510,7 +699,7 @@ async function captureScreenshot(browser, projectId, webEntry) {
     await page.close().catch(() => {});
     if (webEntry._staticServer) webEntry._staticServer.close();
     if (serverProcess) {
-      try { serverProcess.kill('SIGTERM'); } catch {}
+      killProcessTree(serverProcess);
       await new Promise((r) => setTimeout(r, 500));
     }
   }
@@ -523,7 +712,7 @@ async function captureScreenshot(browser, projectId, webEntry) {
 async function detectNeedsServer(webEntry) {
   // Check dir and parent directories for server files
   const checkDirs = [webEntry.dir];
-  // Also check 1-2 levels up (e.g. if HTML is in templates/ or client/dist/)
+  // Also check 1-3 levels up (e.g. if HTML is in templates/ or client/dist/)
   let up = webEntry.dir;
   for (let i = 0; i < 3; i++) {
     up = path.dirname(up);
@@ -531,15 +720,19 @@ async function detectNeedsServer(webEntry) {
   }
 
   for (const dir of checkDirs) {
-    // Python Flask/FastAPI apps
-    const pyFiles = ['app.py', 'server.py', 'main.py'];
-    for (const f of pyFiles) {
-      if (fs.existsSync(path.join(dir, f))) {
-        const content = fs.readFileSync(path.join(dir, f), 'utf8');
-        if (/flask|Flask|from flask/i.test(content) || /uvicorn|fastapi|FastAPI/i.test(content)) {
-          return { type: 'python', file: f, cwd: dir };
-        }
-      }
+    // Python web frameworks (Flask / FastAPI / Django / http.server)
+    for (const f of PY_ENTRY_NAMES) {
+      const p = path.join(dir, f);
+      if (!fs.existsSync(p)) continue;
+      const info = detectPythonFramework(f, readHead(p));
+      if (!info) continue;
+      return {
+        type: 'python',
+        file: f,
+        module: path.basename(f, '.py'),
+        cwd: dir,
+        ...info,
+      };
     }
 
     // Node.js projects with package.json
@@ -557,8 +750,8 @@ async function detectNeedsServer(webEntry) {
           }
         }
         // Prefer dev server (Vite, etc.) over start
-        if (scripts.dev) return { type: 'node', cmd: 'npm run dev', cwd: dir };
-        if (scripts.start) return { type: 'node', cmd: 'npm start', cwd: dir };
+        if (scripts.dev) return { type: 'node', cmd: 'npm run dev', cwd: dir, framework: 'node' };
+        if (scripts.start) return { type: 'node', cmd: 'npm start', cwd: dir, framework: 'node' };
       } catch {}
     }
   }
@@ -568,50 +761,95 @@ async function detectNeedsServer(webEntry) {
 
 async function startProjectServer(webEntry, serverInfo) {
   const { spawn } = require('child_process');
-  const net = require('net');
   const dir = webEntry.dir;
-
-  // Find an available port
-  const port = await findFreePort();
-
-  let proc;
-  const env = { ...process.env, PORT: String(port), FORCE_COLOR: '0' };
-
   const cwd = serverInfo.cwd || dir;
+  const preferredPort = await findFreePort();
+
+  const env = {
+    ...process.env,
+    PORT: String(preferredPort),
+    FLASK_RUN_PORT: String(preferredPort),
+    PYTHONUNBUFFERED: '1',
+    FORCE_COLOR: '0',
+  };
+
+  let launch;
   if (serverInfo.type === 'python') {
-    // Install Flask/dependencies if requirements.txt exists and no venv
-    const reqFile = path.join(cwd, 'requirements.txt');
-    if (fs.existsSync(reqFile) && !fs.existsSync(path.join(cwd, '.venv'))) {
-      try {
-        console.log(`   📦  Installing Python deps for ${path.basename(cwd)}...`);
-        const { execSync } = require('child_process');
-        execSync('pip install -r requirements.txt -q', { cwd, timeout: 60000, stdio: 'pipe' });
-      } catch {}
+    const py = findVenvPython(cwd) || findPythonExecutable();
+    if (!py) {
+      console.log('   ⚠️  Python executable not found');
+      return null;
     }
-    // Set PORT env for Flask
-    env.PORT = String(port);
-    env.FLASK_RUN_PORT = String(port);
-    proc = spawn('python', [serverInfo.file], {
-      cwd, env, stdio: 'pipe', shell: true,
-    });
+
+    ensurePythonDeps(py, cwd, serverInfo.framework);
+
+    const moduleName = serverInfo.module || path.basename(serverInfo.file, '.py');
+    const entryFile = path.join(cwd, serverInfo.file);
+    if (serverInfo.framework === 'django') {
+      launch = {
+        cmd: py.cmd,
+        args: [...py.args, entryFile, 'runserver', `127.0.0.1:${preferredPort}`, '--noreload'],
+      };
+    } else if (serverInfo.framework === 'fastapi') {
+      launch = {
+        cmd: py.cmd,
+        args: [
+          ...py.args, '-m', 'uvicorn',
+          `${moduleName}:${serverInfo.appVar || 'app'}`,
+          '--host', '127.0.0.1', '--port', String(preferredPort),
+        ],
+      };
+    } else if (serverInfo.framework === 'flask') {
+      env.FLASK_APP = `${moduleName}:${serverInfo.appVar || 'app'}`;
+      launch = {
+        cmd: py.cmd,
+        args: [
+          ...py.args, '-m', 'flask', '--app', env.FLASK_APP,
+          'run', '--host', '127.0.0.1', '--port', String(preferredPort),
+        ],
+      };
+    } else {
+      // Generic Python server — run the file; it may choose its own port.
+      launch = { cmd: py.cmd, args: [...py.args, entryFile] };
+    }
   } else if (serverInfo.type === 'node') {
     const cmd = serverInfo.cmd;
     const isNpm = cmd.startsWith('npm');
     // For Vite, pass --port flag so it uses our port
     const isVite = /vite/i.test(cmd);
     const args = isNpm ? ['run', ...cmd.replace('npm run ', '').split(' ')] : cmd.split(' ');
-    if (isVite) args.push('--port', String(port));
-    proc = spawn(isNpm ? 'npm' : 'node', args, {
-      cwd, env, stdio: 'pipe', shell: true,
-    });
+    if (isVite) args.push('--port', String(preferredPort));
+    launch = { cmd: isNpm ? 'npm' : 'node', args };
   } else {
     return null;
   }
 
-  // Wait for the server to be ready (up to 12s)
-  const ready = await waitForPort(port, 12000);
-  if (!ready) {
-    try { proc.kill('SIGTERM'); } catch {}
+  let proc;
+  try {
+    proc = spawn(launch.cmd, launch.args, {
+      cwd,
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+      detached: process.platform !== 'win32',
+    });
+  } catch (e) {
+    console.log(`   ⚠️  Could not start server: ${String(e.message).slice(0, 60)}`);
+    return null;
+  }
+
+  const state = { text: '', exited: false };
+  proc.stdout?.on('data', (d) => { state.text += d.toString(); });
+  proc.stderr?.on('data', (d) => { state.text += d.toString(); });
+  proc.on('exit', () => { state.exited = true; });
+  proc.on('error', () => { state.exited = true; });
+
+  // Wait for the server to be ready (up to 25s for Python + deps)
+  const port = await waitForServerPort(proc, state, preferredPort, 25000);
+  if (!port) {
+    const tail = state.text.trim().split('\n').slice(-2).join(' ').slice(0, 120);
+    console.log(`   ⚠️  Server did not become ready${tail ? `: ${tail}` : ''}`);
+    killProcessTree(proc);
     return null;
   }
 
@@ -628,17 +866,38 @@ function findFreePort() {
   });
 }
 
-function waitForPort(port, timeoutMs) {
-  const deadline = Date.now() + timeoutMs;
+function canConnect(port, timeoutMs = 1000) {
   return new Promise((resolve) => {
-    function tryConnect() {
-      if (Date.now() > deadline) return resolve(false);
-      const sock = require('net').createConnection({ port, host: '127.0.0.1' });
-      sock.on('connect', () => { sock.destroy(); resolve(true); });
-      sock.on('error', () => { sock.destroy(); setTimeout(tryConnect, 500); });
-    }
-    tryConnect();
+    const sock = require('net').createConnection({ port, host: '127.0.0.1' });
+    let done = false;
+    const finish = (value) => {
+      if (done) return;
+      done = true;
+      try { sock.destroy(); } catch {}
+      resolve(value);
+    };
+    sock.on('connect', () => finish(true));
+    sock.on('error', () => finish(false));
+    sock.setTimeout(timeoutMs, () => finish(false));
   });
+}
+
+async function waitForServerPort(proc, state, preferredPort, timeoutMs) {
+  const defaults = [preferredPort, 5000, 8000, 8080, 3000, 5001, 3001, 8501, 7000, 8081];
+  const deadline = Date.now() + timeoutMs;
+
+  while (Date.now() < deadline) {
+    if (state.exited) return 0;
+    // Prefer the port the server actually announces (Flask, uvicorn, http.server).
+    const match = state.text.match(/(?:https?:\/\/[^\s:]+:|port\s+)(\d{2,5})/i);
+    const candidates = match ? [Number(match[1]), ...defaults] : defaults;
+    for (const port of [...new Set(candidates)]) {
+      if (await canConnect(port)) return port;
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+
+  return 0;
 }
 
 // Safe HTTP server — filters out node_modules and .git, auto-closes after 30s
@@ -676,6 +935,163 @@ function startSafeServer(dir) {
     // Auto-close safety net
     setTimeout(() => { try { server.close(); } catch {} }, 30000);
   });
+}
+
+// ---------------------------------------------------------------------------
+// Desktop (native GUI) capture
+// ---------------------------------------------------------------------------
+
+function detectGuiFramework(content) {
+  if (/\bimport\s+tkinter\b|\bfrom\s+tkinter\s+import\b/.test(content)) return 'tkinter';
+  if (/\bPyQt6\b/.test(content)) return 'PyQt6';
+  if (/\bPyQt5\b/.test(content)) return 'PyQt5';
+  if (/\bPySide6\b/.test(content)) return 'PySide6';
+  if (/\bPySide2\b/.test(content)) return 'PySide2';
+  if (/\bimport\s+wx\b|\bfrom\s+wx\b/.test(content)) return 'wx';
+  if (/\bimport\s+pygame\b|\bfrom\s+pygame\b/.test(content)) return 'pygame';
+  return null;
+}
+
+function projectRootFor(projectId) {
+  const projectRoot = path.join(projectsDir, projectId, 'files');
+  if (!fs.existsSync(projectRoot)) return null;
+  let dir = projectRoot;
+  try {
+    const entries = fs.readdirSync(projectRoot, { withFileTypes: true });
+    if (entries.length === 1 && entries[0].isDirectory()) {
+      dir = path.join(projectRoot, entries[0].name);
+    }
+  } catch {
+    return null;
+  }
+  return dir;
+}
+
+// Finds the launcher for a native Python GUI. Returns { file, framework } or null.
+function findDesktopEntry(projectId) {
+  if (process.platform !== 'win32') return null;
+
+  const root = projectRootFor(projectId);
+  if (!root) return null;
+
+  const pyFiles = [];
+  findPythonFiles(root, pyFiles, 0, 3);
+  if (!pyFiles.length) return null;
+
+  const rel = (f) => path.relative(root, f).replace(/\\/g, '/');
+  const infos = [];
+  let projectFramework = null;
+  let hasWeb = false;
+
+  for (const file of pyFiles.slice(0, 120)) {
+    const content = readHead(file);
+    if (!content) continue;
+    const framework = detectGuiFramework(content);
+    const web = detectPythonFramework(path.basename(file), content);
+    if (framework && !projectFramework) projectFramework = framework;
+    // Only a real entry point counts as a web app — a Flask helper/test deep
+    // in the tree should not disable desktop capture.
+    if (web && web.framework !== 'http.server' && (!rel(file).includes('/') || /if\s+__name__\s*==/.test(content))) {
+      hasWeb = true;
+    }
+    infos.push({ file, content, gui: Boolean(framework) });
+  }
+
+  // A web app or a plain script collection is not a desktop app.
+  if (!projectFramework || hasWeb) return null;
+
+  const isRoot = (f) => !rel(f).includes('/');
+  const hasMain = (c) => /if\s+__name__\s*==\s*['"]__main__['"]/.test(c);
+  const preferred = ['run.py', 'main.py', 'app.py', 'gui.py', 'gui_main.py'];
+  const score = (i) => {
+    const name = path.basename(i.file).toLowerCase();
+    let s = 0;
+    if (i.gui) s += 40;
+    if (hasMain(i.content)) s += 30;
+    if (isRoot(i.file)) s += 20;
+    if (preferred.includes(name)) s += 15;
+    if (name === 'run.py') s += 5;
+    if (/test|spec|build|setup|install|create_icons|selftest/i.test(name)) s -= 60;
+    return s;
+  };
+
+  infos.sort((a, b) => score(b) - score(a));
+  const best = infos[0];
+  return best && score(best) > 0 ? { file: best.file, framework: projectFramework } : null;
+}
+
+function ensureDesktopDeps(py, cwd, framework, reqFile) {
+  if (!framework || framework === 'tkinter') return; // stdlib
+  if (pythonCanImport(py, framework, cwd)) return;
+  if (!fs.existsSync(reqFile)) return;
+  console.log(`   📦  Installing Python GUI deps for ${path.basename(cwd)}...`);
+  try {
+    execFileSync(py.cmd, [...py.args, '-m', 'pip', 'install', '-r', reqFile, '--disable-pip-version-check', '-q'], {
+      cwd,
+      timeout: 180000,
+      stdio: 'ignore',
+    });
+  } catch (e) {
+    console.log(`   ⚠️  pip install failed: ${String(e.message).slice(0, 80)}`);
+  }
+}
+
+async function captureDesktopApp(projectId, desktopEntry) {
+  const outPath = path.join(screenshotsDir, `${projectId}.jpg`);
+
+  const cwd = path.dirname(desktopEntry.file);
+  const py = findVenvPython(cwd) || findPythonExecutable();
+  if (!py) {
+    console.log('   ⚠️  Python executable not found');
+    return '';
+  }
+
+  ensureDesktopDeps(py, cwd, desktopEntry.framework, path.join(cwd, 'requirements.txt'));
+
+  const helper = path.join(__dirname, 'scripts', 'capture-window.ps1');
+  if (!fs.existsSync(helper)) {
+    console.log('   ⚠️  scripts/capture-window.ps1 is missing — desktop capture skipped');
+    return '';
+  }
+
+  const { spawn } = require('child_process');
+  let proc;
+  try {
+    proc = spawn(py.cmd, [...py.args, desktopEntry.file], {
+      cwd,
+      env: { ...process.env, PYTHONUNBUFFERED: '1' },
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+  } catch (e) {
+    console.log(`   ⚠️  Could not launch ${projectId}: ${String(e.message).slice(0, 60)}`);
+    return '';
+  }
+
+  try {
+    execFileSync('powershell.exe', [
+      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+      '-File', helper,
+      '-ProcessId', String(proc.pid),
+      '-Out', outPath,
+      '-TimeoutMs', '25000',
+      '-SettleMs', '2000',
+    ], { stdio: 'pipe', timeout: 45000, windowsHide: true });
+
+    if (fs.existsSync(outPath)) {
+      console.log(`   🖥️  Captured desktop: ${projectId}`);
+      return `data/screenshots/${projectId}.jpg`;
+    }
+    console.log(`   ⚠️  Desktop capture produced no file: ${projectId}`);
+    return '';
+  } catch (err) {
+    const msg = (err.stderr ? err.stderr.toString() : '') || String(err.message || '');
+    console.log(`   ⚠️  Desktop capture failed: ${projectId} — ${msg.trim().slice(0, 80)}`);
+    return '';
+  } finally {
+    killProcessTree(proc);
+    await new Promise((r) => setTimeout(r, 400));
+  }
 }
 
 // ---------------------------------------------------------------------------

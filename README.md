@@ -36,7 +36,8 @@ per project (and can delete comments).
 ## How It Works
 
 1. **Sync locally** — run `node sync-projects.js` to pull project data from your storage-packed vault
-   and slim it down; add `--screenshots` to also capture screenshots (Puppeteer + system Chrome).
+   and slim it down; add `--screenshots` to also capture screenshots (Puppeteer + system Chrome for
+   web pages, plus Python web apps like Flask/FastAPI/Django and native Python GUIs like Tkinter).
 2. **Commit & push** — push the changes to GitHub (or run `./update.sh`, which syncs, stages
    `data/`, commits, and pushes).
 3. **GitHub Pages** — `.github/workflows/deploy.yml` stages a curated `_site/` subset and deploys it
@@ -53,7 +54,15 @@ node sync-projects.js --screenshots
 
 # Point to a specific path
 node sync-projects.js /path/to/storage-packed --screenshots
+
+# Capture only specific projects (other thumbnails are left untouched)
+node sync-projects.js --screenshots --only id1,id2
 ```
+
+Screenshot capture works for static HTML, Node dev/build output, Python web frameworks
+(Flask, FastAPI, Django — started on a free local port), and Python desktop GUIs
+(Tkinter, Qt, wx, pygame) on Windows via `scripts/capture-window.ps1`. Desktop capture needs a
+logged-in interactive Windows session; on other platforms those projects keep their gradient card.
 
 Or via the npm scripts: `npm run sync`, `npm run sync:screenshots`, `npm run update` (the last one
 syncs, screenshots, commits, and pushes).
@@ -84,7 +93,8 @@ og-image.html           ← 1200×630 social-image template
 capture-og.js           ← Renders og-image.html → data/screenshots/og-image.png
 data/projects.json      ← Slimmed project data (synced from vault)
 data/screenshots/       ← Project screenshots and gradient fallbacks
-sync-projects.js        ← Local sync script (with Puppeteer screenshot capture)
+sync-projects.js        ← Local sync script (web + Python screenshot capture)
+scripts/                ← capture-window.ps1 (native GUI screenshots on Windows)
 update.sh               ← sync + commit + push helper
 .github/workflows/      ← GitHub Pages deployment (deploys a curated _site subset)
 ```
@@ -99,7 +109,8 @@ Every time you add or update a project in storage-packed:
 
 The sync script strips heavy fields, sanitizes LLM chatter out of summaries, detects GitHub repos,
 checks public/private visibility, and (with `--screenshots`) captures screenshots — reducing the
-data size substantially.
+data size substantially. If a screenshot cannot be captured, the project keeps (or gets) a
+gradient card instead of a broken image.
 
 ## License
 
