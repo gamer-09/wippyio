@@ -1,6 +1,80 @@
 {
   "projects": [
     {
+      "id": "mxhzs3v4-7c828e684d",
+      "name": "opencode-studio",
+      "createdAt": "2026-12-10T20:10:50.130Z",
+      "updatedAt": "2026-12-10T20:12:06.843Z",
+      "status": "stored",
+      "completionStatus": "not-completed",
+      "completionReason": "Still building core features",
+      "summary": "## Description\n`opencode-studio` is a zero-dependency desktop control center designed specifically for the OpenCode AI ecosystem. Built using Python's standard library tkinter, it provides a dark, keyboard-driven graphical interface that centralizes fragmented settings, service status, logs, and session management into a single application window without requiring complex installation steps or external daemons.\n\n## Highlights\n- **Zero Third-Party Dependencies:** Entirely self-contained using Python's standard library (including `tkinter` for the GUI).\n- **Comprehensive View Modules:** Includes dedicated views for dashboards, chat, configuration, extensions, logs, MCP, models, and sessions.\n- **Custom JSONC Layer:** Implements a custom parser and masking utility for reading JSON-with-comments configuration files while retaining exact byte offsets for error reporting.\n- **Self-Contained Launcher:** Easily bootable via a lightweight `run.py` script from any target project path.\n- **Embedded Test Suite:** Includes headless unit tests covering JSONC handling, parser behavior, and configuration workflows.\n\n## Likely Tech Stack\n- Python 3.x\n- tkinter (Standard GUI library)\n- JSON / JSONC\n- Markdown\n\n## Run / Restore Notes\n- Ensure Python 3 is installed with tkinter support (standard on most CPython Windows/macOS installations and Linux distributions).\n- Launch the application by running: `python run.py` from the project root or by pointing to an external project directory (`python run.py /path/to/project`).\n- The project state is currently marked as incomplete/in progress; no complex installation or package managers like `pip` or `npm` are required.\n\n## Tags\npython, tkinter, desktop-app, devtools, opencode, gui, zero-dependency",
+      "acceptedAt": "2026-12-10T20:11:43.226Z",
+      "fileCount": 351,
+      "totalBytes": 3931594,
+      "totalSizeLabel": "3.7 MB",
+      "topLanguages": [
+        {
+          "name": "Other",
+          "count": 260
+        },
+        {
+          "name": "Python",
+          "count": 84
+        },
+        {
+          "name": "Markdown",
+          "count": 7
+        }
+      ],
+      "topFileTypes": [
+        {
+          "name": ".pyc",
+          "count": 116
+        },
+        {
+          "name": "[no extension]",
+          "count": 109
+        },
+        {
+          "name": ".py",
+          "count": 84
+        },
+        {
+          "name": ".sample",
+          "count": 28
+        },
+        {
+          "name": ".md",
+          "count": 7
+        },
+        {
+          "name": ".cmd",
+          "count": 2
+        },
+        {
+          "name": ".jsonc",
+          "count": 2
+        },
+        {
+          "name": ".idx",
+          "count": 1
+        },
+        {
+          "name": ".pack",
+          "count": 1
+        },
+        {
+          "name": ".rev",
+          "count": 1
+        }
+      ],
+      "githubUrl": "https://github.com/gamer-09/opencode-studio.git",
+      "repoVisibility": "",
+      "isUpdated": true,
+      "thumbnail": "data/screenshots/mxhzs3v4-7c828e684d.svg"
+    },
+    {
       "id": "mxhhkxa7-20732098d8",
       "name": "financial-planner",
       "createdAt": "2026-12-10T11:41:21.919Z",
@@ -62,7 +136,7 @@
         }
       ],
       "githubUrl": "https://github.com/gamer-09/financial-planner",
-      "repoVisibility": "public",
+      "repoVisibility": "",
       "isUpdated": true,
       "thumbnail": "data/screenshots/mxhhkxa7-20732098d8.jpg"
     },
@@ -476,7 +550,7 @@
         }
       ],
       "githubUrl": "https://github.com/gamer-09/site-inspect-chrome",
-      "repoVisibility": "public",
+      "repoVisibility": "",
       "isUpdated": true,
       "thumbnail": "data/screenshots/muptvne3-3cffbf827d.jpg"
     },
@@ -566,7 +640,7 @@
         }
       ],
       "githubUrl": "https://github.com/gamer-09/server-monitor-tool",
-      "repoVisibility": "public",
+      "repoVisibility": "",
       "isUpdated": true,
       "thumbnail": "data/screenshots/muptup8z-0fc1f8b408.jpg"
     },
@@ -656,7 +730,7 @@
         }
       ],
       "githubUrl": "https://github.com/gamer-09/researchai-assistant-school",
-      "repoVisibility": "public",
+      "repoVisibility": "",
       "isUpdated": true,
       "thumbnail": "data/screenshots/muptr7q8-37f4837cd5.jpg"
     },
@@ -750,7 +824,7 @@
         }
       ],
       "githubUrl": "https://github.com/gamer-09/reseacrchai-assistant-v2",
-      "repoVisibility": "public",
+      "repoVisibility": "",
       "isUpdated": true,
       "thumbnail": "data/screenshots/muptnzmr-854339dffe.jpg"
     },
@@ -1294,7 +1368,7 @@
         }
       ],
       "githubUrl": "https://github.com/gamer-09/bash",
-      "repoVisibility": "",
+      "repoVisibility": "public",
       "isUpdated": true,
       "thumbnail": "data/screenshots/msqbpdfw-c3ddc8e495.jpg"
     },
@@ -2034,7 +2108,7 @@
         }
       ],
       "githubUrl": "https://github.com/gamer-09/SUNNY",
-      "repoVisibility": "",
+      "repoVisibility": "public",
       "isUpdated": true,
       "thumbnail": "data/screenshots/mshz2q1i-1a148a153d.jpg"
     },
@@ -3088,7 +3162,7 @@
         }
       ],
       "githubUrl": "https://github.com/gamer-09/Discord-Bot",
-      "repoVisibility": "",
+      "repoVisibility": "public",
       "isUpdated": true,
       "thumbnail": "data/screenshots/msg88gk0-1ec05b3fbb.svg"
     },
