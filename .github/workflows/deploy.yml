@@ -15,10 +15,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  # Upload in its own job. GitHub's deploy-pages action looks up the artifact
+  # through the Actions results service, which can lag behind the upload by a
+  # few seconds. When upload and deploy run back-to-back in the same job, the
+  # lookup intermittently returns "No artifacts named github-pages" even though
+  # the artifact exists (https://github.com/actions/deploy-pages/issues/451).
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -45,10 +47,33 @@ jobs:
           find _site -type f | sort
 
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: '_site'
 
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      # The build job boundary already adds a delay, but the visibility lag has
+      # been observed at ~45-60s in the wild, so wait a little longer before the
+      # first lookup.
+      - name: Wait for artifact indexing
+        run: sleep 30
+
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+
+      - name: Wait before retrying deploy
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 45
+
+      - name: Deploy to GitHub Pages (retry)
+        id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v5
