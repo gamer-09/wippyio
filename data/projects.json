@@ -1,15 +1,15 @@
 {
   "projects": [
     {
-      "id": "mxhzs3v4-7c828e684d",
+      "id": "mxixyq9l-5a3068948d",
       "name": "opencode-studio",
-      "createdAt": "2026-12-10T20:10:50.130Z",
-      "updatedAt": "2026-12-10T20:15:51.767Z",
+      "createdAt": "2026-12-11T12:07:46.041Z",
+      "updatedAt": "2026-12-11T12:08:48.051Z",
       "status": "stored",
       "completionStatus": "not-completed",
       "completionReason": "Still building core features",
-      "summary": "## Description\n`opencode-studio` is a zero-dependency desktop control center designed specifically for the OpenCode AI ecosystem. Built using Python's standard library tkinter, it provides a dark, keyboard-driven graphical interface that centralizes fragmented settings, service status, logs, and session management into a single application window without requiring complex installation steps or external daemons.\n\n## Highlights\n- **Zero Third-Party Dependencies:** Entirely self-contained using Python's standard library (including `tkinter` for the GUI).\n- **Comprehensive View Modules:** Includes dedicated views for dashboards, chat, configuration, extensions, logs, MCP, models, and sessions.\n- **Custom JSONC Layer:** Implements a custom parser and masking utility for reading JSON-with-comments configuration files while retaining exact byte offsets for error reporting.\n- **Self-Contained Launcher:** Easily bootable via a lightweight `run.py` script from any target project path.\n- **Embedded Test Suite:** Includes headless unit tests covering JSONC handling, parser behavior, and configuration workflows.\n\n## Likely Tech Stack\n- Python 3.x\n- tkinter (Standard GUI library)\n- JSON / JSONC\n- Markdown\n\n## Run / Restore Notes\n- Ensure Python 3 is installed with tkinter support (standard on most CPython Windows/macOS installations and Linux distributions).\n- Launch the application by running: `python run.py` from the project root or by pointing to an external project directory (`python run.py /path/to/project`).\n- The project state is currently marked as incomplete/in progress; no complex installation or package managers like `pip` or `npm` are required.\n\n## Tags\npython, tkinter, desktop-app, devtools, opencode, gui, zero-dependency",
-      "acceptedAt": "2026-12-10T20:11:43.226Z",
+      "summary": "## Description\n**opencode-studio** is a zero-dependency, desktop control center and GUI built for [OpenCode](https://opencode.ai). Designed as a dark, keyboard-driven application, it consolidates scattered configuration files, service states, and runtime metrics into a single unified window. Powered entirely by Python's standard library (utilizing `tkinter`), it runs out-of-the-box without requiring any complex package installations or background daemons.\n\n## Highlights\n- **Zero-Dependency Architecture:** Built entirely on Python's standard library (`tkinter`), ensuring fast startup times and effortless execution across platforms without needing `pip` or `npm`.\n- **Comprehensive Control Center:** Features multiple dedicated views including a 30-day usage dashboard, chat protocol handlers, session managers, configuration stores, and simulation/debug tools.\n- **Robust JSONC Parsing:** Includes a custom dependency-free parser for JSON-with-comments that preserves exact byte offsets for accurate error reporting.\n- **Extensive View Suite:** Modular UI architecture featuring separate modules for agents, logs, models, MCP integration, and project planning.\n- **Built-in Test Suite:** Includes headless unit and regression tests verifying parser accuracy, configuration stores, and project rules logic without needing a graphical display.\n\n## Likely Tech Stack\n- **Language:** Python 3 (specifically utilizing Python 3.13/3.14 features as seen in cache bytecode)\n- **GUI Framework:** Tkinter (Python standard library)\n- **Testing Framework:** Python `unittest` module\n- **Data Formats:** JSONC (JSON with Comments), Markdown\n\n## Run / Restore Notes\n- **Prerequisites:** Python 3 installed on your system.\n- **Execution:** Run the launcher script from any terminal:\n  ```bash\n  python path/to/opencode-studio/run.py [optional-project-path]\n  ```\n- **Tests:** Execute the automated test suite locally via:\n  ```bash\n  python -m tests\n  ```\n- **State:** The project contains local `.git` metadata and bytecode caches (`__pycache__`), which can be safely cleaned up if archiving to a clean vault.\n\n## Tags\npython, tkinter, desktop-app, developer-tools, opencode, gui, control-center, zero-dependencies",
+      "acceptedAt": "2026-12-11T12:08:27.275Z",
       "fileCount": 351,
       "totalBytes": 3931594,
       "totalSizeLabel": "3.7 MB",
@@ -69,10 +69,10 @@
           "count": 1
         }
       ],
-      "githubUrl": "https://github.com/gamer-09/opencode-studio.git",
-      "repoVisibility": "",
+      "githubUrl": "https://github.com/gamer-09/opencode-studio1.git",
+      "repoVisibility": "public",
       "isUpdated": true,
-      "thumbnail": "data/screenshots/mxhzs3v4-7c828e684d.jpg"
+      "thumbnail": "data/screenshots/mxixyq9l-5a3068948d.jpg"
     },
     {
       "id": "mxhhkxa7-20732098d8",
