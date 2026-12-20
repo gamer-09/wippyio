@@ -1,6 +1,186 @@
 {
   "projects": [
     {
+      "id": "mxvjzj0p-b00b817e18",
+      "name": "chat site",
+      "createdAt": "2026-12-20T07:57:28.970Z",
+      "updatedAt": "2026-12-20T08:00:26.092Z",
+      "status": "stored",
+      "completionStatus": "not-completed",
+      "completionReason": "Still building core features",
+      "summary": "## Description\n**chat site** (internally known as `ptr_29`) is a real-time multi-room web chat application designed for deployment via GitHub Pages backed by Supabase, alongside a self-hostable Node.js/Express/Socket.io server alternative. The platform includes rich features such as private passkey-protected rooms, image sharing, content moderation gates (age and terms verification), and seasonal visual overrides. The repository is actively in progress with robust automated end-to-end and live-smoke testing suites.\n\n## Highlights\n- **Hybrid Architecture:** Dual-mode setup featuring Supabase Realtime for serverless GitHub Pages hosting and a traditional Node.js/Express/Socket.io backend for self-hosting.\n- **Robust Feature Set:** Supports multi-room navigation, private passkey-locked rooms, media uploads, and persistent user sessions across devices.\n- **Compliance & Moderation:** Built-in 13+ age gating, Terms of Service acceptance modals, and an integrated bug reporting UI bridged to GitHub issues.\n- **Comprehensive Testing Suite:** Includes automated test scripts using Node's native test runner (`node --test`), live Chromium CDP audits, smoke tests, and adapter checks.\n- **Polished UX Enhancements:** Features dynamic seasonal themes (Halloween, Christmas), PWA service worker caching with network-first updates, and automatic client version-checking.\n\n## Likely Tech Stack\n- **Languages:** JavaScript, TypeScript, SQL, HTML, Markdown, YAML\n- **Backend/Server:** Node.js, Express, Socket.io\n- **Frontend:** Vanilla JavaScript (modular scripts), HTML5, CSS3, Service Workers (PWA)\n- **Database & Auth:** Supabase (PostgreSQL, Realtime, RPC functions)\n- **Tooling & Testing:** Docker, Chrome DevTools Protocol (CDP), Node.js native test runner\n\n## Run / Restore Notes\n- To run the self-hosted server version, navigate to the `Chatting_updated/` directory, install dependencies (`npm install`), configure environment variables, and run `npm start` or `npm run dev`.\n- For testing, run `npm test` for unit tests or `npm run test:live` for live integration and interaction suites using Chromium.\n- Ensure proper Supabase configuration keys are present if deploying or testing against a live database instance.\n\n## Tags\nchat, realtime, websocket, supabase, express, nodejs, pwa, javascript, webapp",
+      "acceptedAt": "2026-12-20T07:58:12.402Z",
+      "fileCount": 1455,
+      "totalBytes": 23352721,
+      "totalSizeLabel": "22 MB",
+      "topLanguages": [
+        {
+          "name": "Other",
+          "count": 552
+        },
+        {
+          "name": "JavaScript",
+          "count": 315
+        },
+        {
+          "name": "TypeScript",
+          "count": 233
+        },
+        {
+          "name": "Markdown",
+          "count": 154
+        },
+        {
+          "name": "JSON",
+          "count": 130
+        },
+        {
+          "name": "SQL",
+          "count": 41
+        },
+        {
+          "name": "YAML",
+          "count": 24
+        },
+        {
+          "name": "HTML",
+          "count": 4
+        }
+      ],
+      "topFileTypes": [
+        {
+          "name": "[no extension]",
+          "count": 473
+        },
+        {
+          "name": ".js",
+          "count": 315
+        },
+        {
+          "name": ".ts",
+          "count": 233
+        },
+        {
+          "name": ".md",
+          "count": 154
+        },
+        {
+          "name": ".json",
+          "count": 130
+        },
+        {
+          "name": ".sql",
+          "count": 41
+        },
+        {
+          "name": ".sample",
+          "count": 28
+        },
+        {
+          "name": ".yml",
+          "count": 24
+        },
+        {
+          "name": ".png",
+          "count": 13
+        },
+        {
+          "name": ".map",
+          "count": 8
+        },
+        {
+          "name": ".mjs",
+          "count": 6
+        },
+        {
+          "name": ".jpg",
+          "count": 5
+        }
+      ],
+      "githubUrl": "https://github.com/gamer-09/chat-site.git",
+      "repoVisibility": "public",
+      "isUpdated": true,
+      "thumbnail": "data/screenshots/mxvjzj0p-b00b817e18.jpg"
+    },
+    {
+      "id": "mxvjust5-012aef7643",
+      "name": "manga-search",
+      "createdAt": "2026-12-20T07:53:48.377Z",
+      "updatedAt": "2026-12-20T08:01:03.926Z",
+      "status": "stored",
+      "completionStatus": "not-completed",
+      "completionReason": "Needs testing and bug fixes",
+      "summary": "## Description\n`manga-search` is a full-stack Node.js and Express application designed to provide personalized manga and manhwa recommendations based on user-selected genres, reading preferences, themes, and moods. It offers dual recommendation engines—either querying Google search databases via the Serper API or generating curated options utilizing Google's Gemini AI. The project features a responsive web frontend with customized input controls and interactive result rendering.\n\n## Highlights\n- **Dual Recommendation Backends:** Allows users to toggle between Google Search via Serper (`manga_search.js`) and generative AI via Google Gemini (`gemini_search.js`).\n- **Rich Frontend Interface:** Fully responsive web application (`index.html`, `styles.css`, `ui.js`, `app.js`) supporting dynamic filter controls like genre selectors, formatting options, and minimum rating sliders.\n- **RESTful API Endpoint:** Exposes a POST `/api/recommendations` endpoint that accepts structured preference payloads to query recommendations.\n- **Environment Configuration:** Includes an `.env.example` file setup to securely manage API keys for external services without exposing credentials.\n\n## Likely Tech Stack\n- **Runtime:** Node.js\n- **Framework:** Express.js\n- **AI / Search Integration:** `@google/generative-ai`, Serper API (via `undici`)\n- **Frontend:** Vanilla JavaScript, HTML5, CSS3\n- **Utilities / Dev Tools:** `dotenv`, `cors`, `nodemon`\n\n## Run / Restore Notes\n- Ensure Node.js is installed locally, then navigate to the `Manga Recs API [iil_21]` directory.\n- Install dependencies by running `npm install`.\n- Create a local `.env` file based on `.env.example` and supply valid `PORT`, `SERPER_API_KEY`, and `GEMINI_API_KEY` credentials.\n- Start the server in development mode using `npm run dev` or production mode using `npm start`.\n\n## Tags\nmanga, manhwa, recommendations, express, nodejs, google-gemini, serper, javascript",
+      "acceptedAt": "2026-12-20T07:54:12.374Z",
+      "fileCount": 74,
+      "totalBytes": 192525,
+      "totalSizeLabel": "188 KB",
+      "topLanguages": [
+        {
+          "name": "Other",
+          "count": 64
+        },
+        {
+          "name": "JavaScript",
+          "count": 5
+        },
+        {
+          "name": "JSON",
+          "count": 2
+        },
+        {
+          "name": "HTML",
+          "count": 1
+        },
+        {
+          "name": "CSS",
+          "count": 1
+        },
+        {
+          "name": "Markdown",
+          "count": 1
+        }
+      ],
+      "topFileTypes": [
+        {
+          "name": "[no extension]",
+          "count": 49
+        },
+        {
+          "name": ".sample",
+          "count": 14
+        },
+        {
+          "name": ".js",
+          "count": 5
+        },
+        {
+          "name": ".json",
+          "count": 2
+        },
+        {
+          "name": ".env.example",
+          "count": 1
+        },
+        {
+          "name": ".html",
+          "count": 1
+        },
+        {
+          "name": ".css",
+          "count": 1
+        },
+        {
+          "name": ".md",
+          "count": 1
+        }
+      ],
+      "githubUrl": "https://github.com/gamer-09/manga-search.git",
+      "repoVisibility": "",
+      "isUpdated": true,
+      "thumbnail": "data/screenshots/mxvjust5-012aef7643.jpg"
+    },
+    {
       "id": "mxixyq9l-5a3068948d",
       "name": "opencode-studio",
       "createdAt": "2026-12-11T12:07:46.041Z",
@@ -1078,97 +1258,97 @@
       "id": "mt1p9jq7-2469820d1e",
       "name": "Half-made-world-Reference",
       "createdAt": "2026-08-20T15:53:19.904Z",
-      "updatedAt": "2026-10-01T15:59:55.166Z",
+      "updatedAt": "2026-12-20T07:52:59.574Z",
       "status": "stored",
       "completionStatus": "not-completed",
       "completionReason": "Still building core features",
-      "summary": "## Description\nThis project is an interactive web application designed as a searchable and editable knowledge base for the lore, magic systems, and characters of a fantasy novel titled \"Half-Made World.\" It aims to centralize worldbuilding details that were originally scattered across documents, providing a dynamic reference hub for the author.\n\n## Highlights\n*   Features a full-stack web application with a React/TypeScript frontend and a Node/Express backend.\n*   Persists worldbuilding data, relationships, and story links to local JSON files on disk.\n*   Contains 542 entries across 29 categories, including characters, skills, locations, and magic systems.\n*   Includes original source documents in Markdown and DOCX formats, such as \"Half_made world ideas.docx\" and various chapter drafts.\n*   The archive includes the full Git repository history, which may be useful for tracking development progress and changes.\n\n## Likely Tech Stack\n*   **Frontend**: React, TypeScript, Vite, CSS\n*   **Backend**: Node.js, Express.js\n*   **Data Storage**: JSON files (on disk)\n*   **Version Control**: Git\n*   **Build/Dev Tools**: npm, concurrently\n*   **Documentation**: Markdown, Microsoft Word (DOCX)\n\n## Run / Restore Notes\nTo run this project, navigate to the `Half-made-world-Reference/half-made-world-hub/` directory.\n1.  Install dependencies for both client and server: `npm run install:all`\n2.  Start the development servers: `npm run dev`\n    *   The client application will likely be accessible at `http://localhost:5173`.\n    *   The server API will run on `http://localhost:5001`.\nThe project is marked \"not completed / still in progress,\" so functionality may be incomplete. The `.git` directory is included, preserving full version history.\n\n## Tags\nworldbuilding, fantasy, novel, reference, react, typescript, node.js, express, json, git, web app, full-stack, lore, interactive, draft\nThe previous response was already complete and included the `## Tags` section. There is nothing further to add.\nAdditionally, a `regenerate-seeds.js` script exists in the server directory, suggesting a method for updating the initial dataset (`world.json`, `story-links.json`, `relationships.json`) from a live state, which could be useful for maintaining the project's foundational data.",
-      "acceptedAt": "2026-08-20T15:54:20.025Z",
-      "fileCount": 6346,
-      "totalBytes": 136297178,
-      "totalSizeLabel": "130 MB",
+      "summary": "## Description\nHalf-made-world-Reference is an interactive knowledge base and worldbuilding archive designed for a fantasy novel universe (*The Half-Made World*). It serves as a searchable, editable repository for lore, magic systems, classes, characters, and rules, preventing world details from remaining buried in static documents. The application features a web-based hub with a dark fantasy-themed UI, supporting client-side visualization alongside a local Node/Express backend that persists data to disk.\n\n## Highlights\n- **Comprehensive Lore Database:** Contains over 1,000 structured entries spanning dozens of categories including demon/angel classes, skills, titles, and character sheets.\n- **Dual-Architecture Hub:** Integrates a React + TypeScript client (styled with dark fantasy aesthetics) with an Express server designed to sync and persist data from JSON seeds.\n- **Interactive Visualizations:** Employs React Three Fiber / Three.js for 3D elements, alongside custom UI sound effects and audio players.\n- **Robust Tooling:** Includes automated seed generation scripts, pipeline scripts for synchronization, and comprehensive testing infrastructure via Vitest and Node's test runner.\n- **Source Preservation:** Bundles the original source document (`Half_made world ideas.docx`) alongside the web application as a canonical reference.\n\n## Likely Tech Stack\n- **Languages:** TypeScript, JavaScript, HTML, CSS\n- **Frontend Framework / Libraries:** React 18, Vite, Three.js / React Three Fiber (`@react-three/fiber`, `@react-three/drei`), CSS\n- **Backend / Runtime:** Node.js, Express, dotenv, cors\n- **Testing & Tooling:** Vitest, Testing Library (`@testing-library/react`), concurrently, TypeScript compiler\n\n## Run / Restore Notes\n- Navigate to the `half-made-world-hub` directory and run `npm run install:all` to install dependencies for both the server and client components.\n- Run `npm run dev` to launch the concurrent development environment (or execute `npm run start` in the server directory).\n- Ensure Node.js is installed locally to execute the Express server and seed-syncing data pipelines.\n\n## Tags\nworldbuilding, fantasy, lore, knowledge-base, react, typescript, vite, express, threejs",
+      "acceptedAt": "2026-12-20T07:52:59.574Z",
+      "fileCount": 19086,
+      "totalBytes": 459621539,
+      "totalSizeLabel": "438 MB",
       "topLanguages": [
         {
           "name": "JavaScript",
-          "count": 2504
+          "count": 8178
         },
         {
           "name": "Other",
-          "count": 2397
+          "count": 5670
         },
         {
           "name": "TypeScript",
-          "count": 848
+          "count": 4036
         },
         {
           "name": "JSON",
-          "count": 290
+          "count": 587
         },
         {
           "name": "Markdown",
-          "count": 259
-        },
-        {
-          "name": "YAML",
-          "count": 24
+          "count": 538
         },
         {
           "name": "React/TypeScript",
-          "count": 17
+          "count": 34
         },
         {
-          "name": "HTML",
-          "count": 4
+          "name": "YAML",
+          "count": 29
+        },
+        {
+          "name": "CSS",
+          "count": 6
         }
       ],
       "topFileTypes": [
         {
           "name": ".js",
-          "count": 2504
-        },
-        {
-          "name": ".map",
-          "count": 1421
+          "count": 8178
         },
         {
           "name": ".ts",
-          "count": 848
+          "count": 4036
+        },
+        {
+          "name": ".map",
+          "count": 2790
         },
         {
           "name": "[no extension]",
-          "count": 779
-        },
-        {
-          "name": ".json",
-          "count": 290
-        },
-        {
-          "name": ".md",
-          "count": 259
-        },
-        {
-          "name": ".mjs",
-          "count": 29
-        },
-        {
-          "name": ".mts",
-          "count": 28
-        },
-        {
-          "name": ".cts",
-          "count": 27
-        },
-        {
-          "name": ".yml",
-          "count": 24
+          "count": 1713
         },
         {
           "name": ".cjs",
-          "count": 20
+          "count": 596
         },
         {
-          "name": ".cmd",
-          "count": 18
+          "name": ".json",
+          "count": 587
+        },
+        {
+          "name": ".md",
+          "count": 538
+        },
+        {
+          "name": ".mjs",
+          "count": 130
+        },
+        {
+          "name": ".cts",
+          "count": 127
+        },
+        {
+          "name": ".mts",
+          "count": 64
+        },
+        {
+          "name": ".pdl",
+          "count": 54
+        },
+        {
+          "name": ".tsx",
+          "count": 34
         }
       ],
       "githubUrl": "https://github.com/gamer-09/Half-made-world-Reference",
